@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Destination Tiles — Card Section</title>
+
+<!-- ============================================================
+     组件样式（这一段可以原样贴进投放后台）
+     ============================================================ -->
+<style id="dsc-component-style">
+.dsc{
+  --dsc-name:#ffffff;        /* 地名压在图片上，默认白字 */
+  --dsc-title:#0f294d;
+  --dsc-text:#4a5f7d;
+  --dsc-link:#287dfa;
+  --dsc-line:#c9d8ea;
+  --dsc-panel:transparent;
+  --dsc-active:#9fc7ff;
+  --dsc-arrow:#9fc7ff;
+  --dsc-radius:10px;
+  box-sizing:border-box;
+  max-width:1160px;          /* 和页面其他模块对齐 */
+  margin:0 auto;
+  padding:28px 0 0;           /* 顶部留白；左右由页面本身控制 */
+  background:transparent;
+  color:var(--dsc-title);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.dsc *,.dsc *::before,.dsc *::after{box-sizing:border-box}
+
+/* 区标题 / 副标题（留空就不占位） */
+.dsc__head{display:flex;flex-direction:column;gap:8px;margin:0 0 20px;text-align:center}
+.dsc__head[hidden]{display:none}
+.dsc__title{margin:0;font-size:30px;line-height:1.2;font-weight:800;letter-spacing:-.3px;color:var(--dsc-title)}
+.dsc__sub{margin:0 auto;font-size:15px;line-height:1.6;color:var(--dsc-text);max-width:680px}
+
+/* PC 一行 6 张；不足 6 张时按张数平分整行（data-cols 由脚本给） */
+.dsc__grid{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:10px;
+}
+.dsc__grid[data-cols="1"]{grid-template-columns:minmax(0,1fr)}
+.dsc__grid[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dsc__grid[data-cols="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dsc__grid[data-cols="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dsc__grid[data-cols="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1023px){
+  .dsc__grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  /* 手机最多 3 列，1–2 张时也平分整行，不留空位 */
+  .dsc__grid[data-cols="1"]{grid-template-columns:minmax(0,1fr)}
+  .dsc__grid[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dsc__grid[data-cols="3"],
+  .dsc__grid[data-cols="4"],
+  .dsc__grid[data-cols="5"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dsc{padding-left:16px;padding-right:16px}   /* 窄屏两侧留白，图块不贴边 */
+  /* 3 列时是多行排列，箭头会指到下一行的图上，所以不显示 */
+  .dsc-card.is-active::after{display:none}
+}
+
+/* 单张：图片铺满 + 底部渐变 + 左下角地名 */
+.dsc-card{
+  position:relative;
+  display:block;
+  width:100%;
+  margin:0;
+  padding:0;
+  border:2px solid transparent;
+  border-radius:var(--dsc-radius);
+  overflow:visible;            /* 选中时底部要探出一个小箭头，所以不能裁 */
+  background:#dbe7f7;
+  cursor:pointer;
+  font-family:inherit;
+  text-align:left;
+  aspect-ratio:6 / 5;
+  -webkit-tap-highlight-color:transparent;
+  transition:border-color .18s ease, transform .18s ease;
+}
+/* 图片 / 渐变 / 地名都包在这一层里，由它负责圆角裁切 */
+.dsc-card__clip{
+  position:absolute;inset:0;
+  display:block;
+  border-radius:calc(var(--dsc-radius) - 2px);
+  overflow:hidden;
+}
+.dsc-card:hover{transform:translateY(-2px)}
+.dsc-card.is-active{border-color:var(--dsc-active,#9fc7ff);transform:translateY(-2px)}
+.dsc-card:focus-visible{outline:2px solid var(--dsc-active,#9fc7ff);outline-offset:2px}
+/* 选中卡片底部的小三角，指向下方的内容区 */
+.dsc-card.is-active::after{
+  content:"";
+  position:absolute;left:50%;bottom:-9px;
+  transform:translateX(-50%);
+  width:0;height:0;
+  border-left:8px solid transparent;
+  border-right:8px solid transparent;
+  border-top:9px solid var(--dsc-arrow,#9fc7ff);
+  filter:drop-shadow(0 1px 1px rgba(15,41,77,.22));
+}
+
+.dsc-card__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.dsc-card__shade{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(3,15,33,0) 52%,rgba(3,15,33,.3) 78%,rgba(3,15,33,.55) 100%);
+}
+.dsc-card__name{
+  position:absolute;left:9px;right:9px;bottom:8px;
+  color:var(--dsc-name);
+  font-size:14px;line-height:1.25;font-weight:700;
+  text-shadow:0 1px 3px rgba(0,0,0,.35);
+}
+/* 没填图片的 tab：显示成按钮（纯文字块），不再占一张空图 */
+.dsc-card--btn{background:#EEF3FA;border-color:var(--dsc-line)}
+.dsc-card--btn .dsc-card__clip{
+  display:flex;align-items:center;justify-content:center;
+  padding:12px;text-align:center;
+}
+.dsc-card--btn .dsc-card__name{
+  position:static;left:auto;right:auto;bottom:auto;
+  color:var(--dsc-title);
+  text-shadow:none;
+  font-size:15px;line-height:1.35;
+  word-break:break-word;
+}
+/* 按钮里文字的位置：居中（默认）或贴底（和图片卡的地名一样靠左下） */
+.dsc[data-btnpos="bottom"] .dsc-card--btn .dsc-card__clip{
+  align-items:flex-end;justify-content:flex-start;
+  padding:9px;text-align:left;
+}
+.dsc[data-btnpos="bottom"] .dsc-card--btn .dsc-card__name{font-size:14px;line-height:1.25}
+
+/* 整组都没有图片：变成一排小胶囊按钮——高度贴文字、宽度随文字、圆角放大。
+   主 tab（选中）和副 tab 用两套底色区分，文字色按底色深浅自动取黑/白 */
+.dsc__grid[data-mode="chips"]{
+  display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;
+  justify-content:center;          /* 桌面居中 */
+}
+.dsc__grid[data-mode="chips"] .dsc-card{
+  width:auto;max-width:100%;
+  aspect-ratio:auto;
+  padding:10px 18px;
+  border-radius:99px;              /* 全圆角，两端连成胶囊 */
+  background:var(--dsc-chip-bg,#EEF3FA);
+  border-color:var(--dsc-chip-bg,#EEF3FA);
+}
+.dsc__grid[data-mode="chips"] .dsc-card__clip{
+  position:static;inset:auto;
+  display:block;padding:0;overflow:visible;border-radius:0;
+}
+.dsc__grid[data-mode="chips"] .dsc-card__name{
+  position:static;left:auto;right:auto;bottom:auto;
+  color:var(--dsc-chip-fg,#0F294D);
+  text-shadow:none;
+  font-size:14px;line-height:1.2;font-weight:700;
+  white-space:nowrap;
+}
+.dsc__grid[data-mode="chips"] .dsc-card.is-active{
+  background:var(--dsc-chip-on-bg,#0F294D);
+  border-color:var(--dsc-chip-on-bg,#0F294D);
+}
+.dsc__grid[data-mode="chips"] .dsc-card.is-active .dsc-card__name{
+  color:var(--dsc-chip-on-fg,#FFFFFF);
+}
+/* 胶囊很矮，底部小三角会顶到面板，收起来 */
+.dsc__grid[data-mode="chips"] .dsc-card.is-active::after{display:none}
+/* 手机上胶囊左对齐（写在这里才会盖过上面的居中） */
+@media (max-width:1023px){
+  .dsc__grid[data-mode="chips"]{justify-content:flex-start}
+}
+
+.dsc-card__ph{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;letter-spacing:.5px;color:#8ea3bd;
+}
+
+/* 网格下方的面板：一直显示目的地介绍，默认是第一张；点别的卡就换内容 */
+.dsc__panel{
+  position:relative;
+  margin-top:16px;
+  padding:22px 24px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  align-items:flex-start;
+  text-align:left;
+  border:1px solid var(--dsc-line);
+  border-radius:var(--dsc-radius);
+  background:var(--dsc-panel);
+}
+.dsc__panel[hidden]{display:none}
+/* 文字对齐：左 / 中 / 右（编辑器里切） */
+.dsc[data-align="center"] .dsc__panel{align-items:center;text-align:center}
+.dsc[data-align="right"]  .dsc__panel{align-items:flex-end;text-align:right}
+
+.dsc__detail{width:100%}
+.dsc__detail[hidden]{display:none}
+.dsc__detail-tag{
+  display:inline-block;margin-bottom:6px;
+  font-size:11px;line-height:1.6;font-weight:700;letter-spacing:.5px;
+  text-transform:uppercase;color:var(--dsc-text);opacity:.75;
+}
+.dsc__detail-title{margin:0 0 6px;font-size:18px;line-height:1.3;font-weight:700;color:var(--dsc-title)}
+.dsc__detail-text{margin:0;font-size:14px;line-height:1.65;color:var(--dsc-text);max-width:820px}
+.dsc[data-align="center"] .dsc__detail-text{margin-left:auto;margin-right:auto}
+.dsc[data-align="right"]  .dsc__detail-text{margin-left:auto;margin-right:0}
+.dsc__cta{
+  display:inline-flex;align-items:center;gap:5px;
+  margin-top:12px;
+  font-size:14px;font-weight:600;
+  color:var(--dsc-link);
+  text-decoration:none;
+}
+.dsc__cta svg{width:14px;height:14px;flex:none;transition:transform .2s ease}
+.dsc__cta:hover{text-decoration:underline}
+.dsc__cta:hover svg{transform:translateX(3px)}
+
+/* 手机：一行 3 张，卡片接近正方形，字号收一点 */
+@media (max-width:560px){
+  .dsc-card{aspect-ratio:1 / 1}
+  .dsc-card__name{left:7px;right:7px;bottom:6px;font-size:12px;line-height:1.2}
+  .dsc__panel{padding:18px 16px}
+  .dsc__title{font-size:23px}
+  .dsc__sub{font-size:14px}
+  .dsc__detail-title{font-size:16px}
+  .dsc__detail-text{font-size:13px}
+}
+</style>
+
+<!-- ============================================================
+     页面外壳 + 编辑器样式（这部分不用贴进后台）
+     ============================================================ -->
+<style>
+html,body{margin:0;padding:0}
+body{background:#f2f5f9;min-height:100vh}
+.dsc-stage{padding:8px 0 48px}
+
+/* 编辑按钮 */
+.sbg-edit-btn{
+  position:fixed;right:22px;bottom:22px;z-index:60;
+  display:inline-flex;align-items:center;gap:8px;
+  padding:11px 18px;border:0;border-radius:999px;
+  background:#0f294d;color:#fff;
+  font-size:13px;font-weight:600;font-family:inherit;
+  cursor:pointer;box-shadow:0 8px 22px rgba(15,41,77,.28);
+  transition:transform .18s ease, box-shadow .18s ease;
+}
+.sbg-edit-btn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(15,41,77,.34)}
+
+/* 编辑面板 */
+.sbg-editor{
+  position:fixed;inset:0;z-index:70;
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;
+  background:rgba(12,26,46,.55);
+}
+.sbg-editor[hidden]{display:none}
+.sbg-editor *,.sbg-editor *::before,.sbg-editor *::after{box-sizing:border-box}
+.sbg-editor__box{
+  width:min(760px,100%);height:min(820px,90vh);
+  display:flex;flex-direction:column;
+  background:#fff;border-radius:16px;overflow:hidden;
+  box-shadow:0 24px 60px rgba(9,22,40,.35);
+}
+.sbg-editor__bar{
+  display:flex;align-items:center;gap:12px;
+  padding:14px 18px;border-bottom:1px solid #e8eef6;
+}
+.sbg-editor__bar strong{font-size:14px;color:#0f294d;white-space:nowrap}
+.sbg-editor__hint{font-size:12px;color:#7c8ea8;flex:1;line-height:1.4}
+.sbg-editor__saved{
+  font-size:12px;font-weight:600;color:#2e9e5b;white-space:nowrap;
+  opacity:0;transition:opacity .2s ease;
+}
+.sbg-editor__saved.on{opacity:1}
+.sbg-editor__saved.bad{color:#c62828}
+.sbg-editor__close{
+  border:0;background:#f1f5fa;color:#5b7291;
+  width:30px;height:30px;border-radius:8px;cursor:pointer;
+  font-size:15px;line-height:1;font-family:inherit;
+}
+.sbg-editor__close:hover{background:#e6edf7;color:#0f294d}
+
+.sbg-editor__scroll{flex:1;overflow:auto;padding:16px 18px 4px;background:#fbfcfe}
+
+/* 表单 */
+.sbg-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.sbg-field__head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sbg-clear{
+  border:1px solid #e0e8f2;border-radius:7px;background:#fff;color:#7c8ea8;
+  font-size:11px;font-weight:600;font-family:inherit;line-height:1;
+  padding:4px 8px;cursor:pointer;
+}
+.sbg-clear:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
+.sbg-field > span{
+  font-size:11px;font-weight:700;letter-spacing:.4px;
+  text-transform:uppercase;color:#7c8ea8;
+}
+.sbg-field input,.sbg-field textarea{
+  width:100%;border:1px solid #dde6f2;border-radius:9px;
+  padding:9px 11px;
+  font:13px/1.5 inherit;color:#1d3557;background:#fff;
+  outline:none;resize:vertical;
+}
+.sbg-field select{
+  width:100%;border:1px solid #dde6f2;border-radius:9px;
+  padding:9px 11px;font:13px/1.5 inherit;color:#1d3557;background:#fff;
+  outline:none;cursor:pointer;
+}
+.sbg-field select:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
+.sbg-color{display:flex;gap:6px;align-items:center}
+.sbg-color input[type="color"]{
+  width:38px;height:38px;flex:none;
+  padding:3px;border:1px solid #dde6f2;border-radius:9px;
+  background:#fff;cursor:pointer;
+}
+.sbg-color input[type="color"]:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
+.sbg-color .sbg-hex{
+  flex:1;min-width:0;width:auto;
+  border:1px solid #dde6f2;border-radius:9px;padding:9px 10px;
+  font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  letter-spacing:.6px;text-transform:uppercase;
+  color:#1d3557;background:#fff;outline:none;
+}
+.sbg-color .sbg-hex::placeholder{letter-spacing:0;text-transform:none;color:#a9b8cc}
+.sbg-color .sbg-hex:focus{border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12)}
+.sbg-hint{font-size:11px;color:#9aabc1;margin-top:2px}
+.sbg-field input:focus,.sbg-field textarea:focus{
+  border-color:#8ab4f8;box-shadow:0 0 0 3px rgba(40,125,250,.12);
+}
+.sbg-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.sbg-row--3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:620px){.sbg-row--3{grid-template-columns:1fr 1fr}}
+.sbg-row .sbg-field{margin-bottom:0}
+
+/* 单张卡片编辑块 */
+.sbg-carditem{
+  border:1px solid #cfdff1;border-radius:12px;
+  background:#fff;margin-bottom:18px;overflow:hidden;
+  box-shadow:0 1px 5px rgba(15,41,77,.08);
+  padding:0 14px 2px;
+}
+.sbg-carditem__head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin:0 -14px 12px;padding:9px 14px;
+  background:#eaf2fc;border-bottom:1px solid #d7e5f5;
+}
+.sbg-carditem__head b{font-size:13px;color:#0f294d;letter-spacing:.2px}
+.sbg-carditem__head .tools{display:flex;gap:6px}
+.tools button{
+  border:1px solid #e0e8f2;background:#fff;border-radius:7px;
+  padding:3px 8px;font-size:12px;color:#5b7291;
+  cursor:pointer;font-family:inherit;
+}
+.tools button:hover{background:#f4f8fd}
+.tools button:disabled{opacity:.35;cursor:default}
+.tools button.danger:hover{background:#fff1f1;border-color:#f3c2c2;color:#c62828}
+
+.sbg-add{
+  width:100%;padding:11px;margin-bottom:14px;
+  border:1px dashed #c7d8ec;border-radius:11px;background:#fff;
+  color:#287dfa;font-size:13px;font-weight:700;
+  cursor:pointer;font-family:inherit;
+}
+.sbg-add:hover{background:#f5f9ff;border-color:#9dc0ea}
+
+.sbg-editor__actions{
+  display:flex;gap:10px;align-items:center;
+  padding:12px 18px;border-top:1px solid #e8eef6;background:#fff;
+}
+.sbg-editor__actions button{
+  padding:9px 18px;border-radius:9px;border:1px solid #d9e3f0;
+  background:#fff;color:#31465f;font-size:13px;font-weight:600;
+  font-family:inherit;cursor:pointer;
+}
+.sbg-editor__actions button:hover{background:#f5f9ff;border-color:#c3d6ee}
+.sbg-editor__actions button.primary{background:#287dfa;border-color:#287dfa;color:#fff}
+.sbg-editor__actions button.primary:hover{background:#1a6fe0;border-color:#1a6fe0}
+.sbg-editor__actions .spacer{flex:1}
+
+.sbg-toast{
+  position:fixed;left:50%;bottom:36px;transform:translate(-50%,12px);
+  z-index:80;padding:10px 20px;border-radius:10px;
+  background:#0f294d;color:#fff;font-size:13px;font-weight:600;
+  opacity:0;pointer-events:none;transition:opacity .2s ease, transform .2s ease;
+}
+.sbg-toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+
+<body>
+
+<div class="dsc-stage">
+
+<!-- 组件本体 -->
+<section class="dsc" id="dscSection">
+  <div class="dsc__head" id="dscHead">
+    <h2 class="dsc__title" id="dscTitle"></h2>
+    <p class="dsc__sub" id="dscSub"></p>
+  </div>
+  <div class="dsc__grid" id="dscGrid"></div>
+
+  <div class="dsc__panel" id="dscPanel"></div>
+</section>
+
+</div>
+
+<!-- 编辑按钮 + 面板 -->
+<button class="sbg-edit-btn" id="dscEditBtn" type="button">✎ 编辑内容</button>
+
+<div class="sbg-editor" id="dscEditor" hidden>
+  <div class="sbg-editor__box">
+    <div class="sbg-editor__bar">
+      <strong>内容编辑</strong>
+      <span class="sbg-editor__hint">改动会自动保存，刷新、关掉都不会丢</span>
+      <span class="sbg-editor__saved" id="dscSaved"></span>
+      <button class="sbg-editor__close" id="dscCloseEd" type="button">✕</button>
+    </div>
+    <div class="sbg-editor__scroll" id="dscForm"></div>
+    <div class="sbg-editor__actions">
+      <button class="primary" id="dscApply" type="button">保存并预览</button>
+      <button id="dscCopy" type="button">复制静态 HTML</button>
+      <span class="spacer"></span>
+      <button id="dscReset" type="button">恢复默认</button>
+    </div>
+  </div>
+</div>
+
+<div class="sbg-toast" id="dscToast"></div>
+
+<script>
+/* ============================================================
+   1. 内容数据 —— 代码改法：只改这一块
+   ------------------------------------------------------------
+   title / subtitle      : 区块大标题 / 副标题（留空则不占位）
+   align                 : 面板文字对齐 left / center / right
+   btnTextPos            : 无图按钮里的文字位置 center 居中 / bottom 贴底
+   colors                : 六个颜色（卡片地名 / 面板标题 / 说明文字 / 链接 / 虚线框 / 面板底色）
+   cards[]               : 每个目的地
+     tag      : 点开后显示在介绍上方的小标签（如 Heilongjiang，留空则隐藏）
+     name     : 卡片左下角的地名
+     image    : 图片地址
+     text     : 点开后显示在面板里的介绍
+     link     : 点开后链接按钮的跳转地址（留空则不显示按钮）
+     linkText : 按钮文案
+   ============================================================ */
+const DEFAULT_SECTION = {
+  title: "Feature Destination: Harbin & Northeast China",
+  subtitle: "Harbin Ice-Snow World with Disney",
+  align: "left",
+  btnTextPos: "center",     /* 无图按钮里文字的位置：center 居中 / bottom 贴底 */
+  colors: {
+    name: "#FFFFFF",
+    title: "#0F294D",
+    text: "#4A5F7D",
+    link: "#287DFA",
+    line: "#C9D8EA",
+    panel: "",
+    active: "#9FC7FF",
+    arrow: "#9FC7FF"
+  },
+  cards: [
+    {
+      tag: "Heilongjiang",
+      name: "Harbin City",
+      image: "",
+      text: "Harbin is northeast China's winter capital, famous for the Ice and Snow Festival that turns the city into a glowing city of ice each January. Beyond the sculptures, wander Central Street's European-style facades, visit Saint Sophia Cathedral, and warm up over a bowl of hot dumplings.",
+      link: "https://sg.trip.com/travel-guide/destination/Harbin-151/",
+      linkText: "More about Harbin"
+    },
+    {
+      tag: "Heilongjiang",
+      name: "Xuexiang (China Snow Town)",
+      image: "",
+      text: "Tucked into the forests of Hailin in Heilongjiang, Xuexiang is China's most photographed winter village. From November to March, heavy snow blankets wooden rooftops into plump \"snow mushrooms,\" and red lanterns glow along the lanes after dark. Small, remote and almost unreal—the classic picture of a northern Chinese winter.",
+      link: "https://sg.trip.com/travel-guide/destination/xuexiang-national-forest-park-1445063/",
+      linkText: "More about Xuexiang"
+    },
+    {
+      tag: "Heilongjiang",
+      name: "Yabuli",
+      image: "",
+      text: "Yabuli is China's largest ski destination, set in the forested hills of Shangzhi about three hours from Harbin. Long groomed runs, reliable snow and a purpose-built resort village have made it the country's training ground for Olympic hopefuls. Best for confident skiers who want big-mountain terrain without leaving China.",
+      link: "https://sg.trip.com/travel-guide/destination/yabuli-ski-resort-815/",
+      linkText: "More about Yabuli"
+    },
+    {
+      tag: "Jilin",
+      name: "Changbai Mountain",
+      image: "",
+      text: "Changbai Mountain, on the border with North Korea, is named for the \"ever-white\" snow that caps it most of the year. At its centre is Heaven Lake, a vast volcanic crater lake that appears through the clouds, ringed by hot springs, frozen waterfalls and primeval pine forest. Winter brings rime-coated trees and quiet slopes.",
+      link: "https://sg.trip.com/travel-guide/destination/changbai-mountain-268/",
+      linkText: "More about Changbai Mountain"
+    },
+    {
+      tag: "Jilin",
+      name: "Yanji",
+      image: "",
+      text: "Yanji, capital of the Yanbian Korean Autonomous Prefecture, feels closer to Seoul than to Beijing. Bilingual street signs, Korean-Chinese barbecue, cold buckwheat noodles and a lively café culture fill the downtown. It makes a natural base for exploring Changbai Mountain and the region's Korean heritage.",
+      link: "https://sg.trip.com/travel-guide/destination/yanji-475/",
+      linkText: "More about Yanji"
+    },
+    {
+      tag: "Liaoning",
+      name: "Shenyang",
+      image: "",
+      text: "Shenyang, capital of Liaoning, was the Qing dynasty's first capital before Beijing. The UNESCO-listed Mukden Palace, the Zhang Family Mansion and the 9.18 Historical Museum trace that layered history, while the city's industrial districts have turned into design hubs and craft-beer bars. A good first stop for travellers entering the northeast.",
+      link: "https://sg.trip.com/travel-guide/destination/shenyang-155/",
+      linkText: "More about Shenyang"
+    }
+  ]
+};
+
+/* ============================================================
+   2. 渲染（一般不用改）
+   ============================================================ */
+const STORE_KEY = "dsc_tiles_v2";   /* v2：加了区标题，旧键的数据要补标题再搬过来 */
+
+function normalize(data){
+  const out = clone(data);
+  out.colors = Object.assign({ name: "#FFFFFF", title: "#0F294D", text: "#4A5F7D", link: "#287DFA", line: "#C9D8EA", panel: "", active: "#9FC7FF", arrow: "#9FC7FF", chipBg: "#EEF3FA", chipOnBg: "#0F294D" }, out.colors || {});
+  out.title = out.title || "";
+  out.subtitle = out.subtitle || "";
+  if (out.align !== "center" && out.align !== "right") out.align = "left";
+  out.btnTextPos = out.btnTextPos === "bottom" ? "bottom" : "center";
+  out.cards = (out.cards || []).map((c) => Object.assign(
+    { tag: "", name: "", image: "", text: "", link: "", linkText: "See packages" }, c
+  ));
+  return out;
+}
+
+function readStore(key){
+  try{
+    const raw = localStorage.getItem(key);
+    if(!raw) return null;
+    const o = JSON.parse(raw);
+    const data = (o && o.data) ? o.data : o;
+    return (data && Array.isArray(data.cards)) ? normalize(data) : null;
+  }catch(e){ return null; }
+}
+/* 只认自己的存档：默认内容已经是你实际要用的文案，
+   再从别的工具搬数据反而会把标题之类的字段覆盖空 */
+function loadSaved(){
+  return readStore(STORE_KEY);
+}
+function showSavedTime(ok){
+  const el = $("dscSaved");
+  if(!el) return;
+  const d = new Date();
+  el.textContent = ok
+    ? "已保存 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")
+    : "浏览器没允许保存";
+  el.classList.toggle("bad", !ok);
+  el.classList.add("on");
+}
+function saveData(obj){
+  let ok = false;
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify({ at: Date.now(), data: obj }));
+    ok = true;
+  }catch(e){}
+  showSavedTime(ok);
+}
+function clearLocal(){
+  try{
+    localStorage.removeItem(STORE_KEY);
+    localStorage.removeItem("dsc_tiles_v1");   // 早期没有标题的那版存档，一并清掉
+  }catch(e){}
+}
+let saveTimer = null;
+function queueSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { if (DRAFT) saveData(DRAFT); }, 400);
+}
+
+let SECTION = loadSaved() || clone(DEFAULT_SECTION);
+let DRAFT = null;
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function $(id){ return document.getElementById(id); }
+
+function esc(v){
+  return String(v == null ? "" : v).replace(/[&<>"']/g, (m) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]
+  ));
+}
+
+/* 卡片（按钮）：图片 + 渐变 + 地名 */
+function cardHTML(c, i){
+  const img = String(c.image || "").trim();
+  /* 没填图片就只出文字：整块做成按钮样式，不显示空的图片占位 */
+  if (!img){
+    return `<button class="dsc-card dsc-card--btn" type="button" data-i="${i}" aria-pressed="false">
+        <span class="dsc-card__clip">
+          <span class="dsc-card__name">${esc(c.name)}</span>
+        </span>
+      </button>`;
+  }
+  return `<button class="dsc-card" type="button" data-i="${i}" aria-pressed="false">
+        <span class="dsc-card__clip">
+          <img class="dsc-card__img" src="${esc(img)}" alt="${esc(c.name)}">
+          <span class="dsc-card__shade"></span>
+          <span class="dsc-card__name">${esc(c.name)}</span>
+        </span>
+      </button>`;
+}
+
+/* 面板里每个目的地的介绍：点开时只显示对应那一块 */
+function detailHTML(c, i){
+  const link = String(c.link || "").trim();
+  const hasLink = link !== "" && link !== "#";
+  const linkTxt = String(c.linkText || "").trim();
+  return `<div class="dsc__detail" data-i="${i}" hidden>
+        ${(c.tag || "").trim() ? `<span class="dsc__detail-tag">${esc(c.tag)}</span>` : ""}
+        <h3 class="dsc__detail-title">${esc(c.name)}</h3>
+        ${(c.text || "").trim() ? `<p class="dsc__detail-text">${esc(c.text)}</p>` : ""}
+        ${(hasLink && linkTxt) ? `<a class="dsc__cta" href="${esc(link)}">${esc(linkTxt)}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h13M13 6l6 6-6 6"/>
+          </svg></a>` : ""}
+      </div>`;
+}
+
+/* 颜色写成组件的 CSS 变量，导出时一起带走 */
+/* 底色深浅 → 自动配黑字或白字 */
+function isLightColor(hex){
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m) return true;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 >= 0.6;
+}
+
+function applyTheme(src){
+  const sec = $("dscSection");
+  const c = src.colors || {};
+  const chipBg = c.chipBg || "#EEF3FA";
+  const chipOnBg = c.chipOnBg || "#0F294D";
+  sec.style.setProperty("--dsc-chip-bg", chipBg);
+  sec.style.setProperty("--dsc-chip-fg", isLightColor(chipBg) ? "#0F294D" : "#FFFFFF");
+  sec.style.setProperty("--dsc-chip-on-bg", chipOnBg);
+  sec.style.setProperty("--dsc-chip-on-fg", isLightColor(chipOnBg) ? "#0F294D" : "#FFFFFF");
+  sec.style.setProperty("--dsc-name", c.name || "#FFFFFF");
+  sec.style.setProperty("--dsc-title", c.title || "#0F294D");
+  sec.style.setProperty("--dsc-text", c.text || "#4A5F7D");
+  sec.style.setProperty("--dsc-link", c.link || "#287DFA");
+  sec.style.setProperty("--dsc-line", c.line || "#C9D8EA");
+  sec.style.setProperty("--dsc-panel", c.panel || "transparent");
+  sec.style.setProperty("--dsc-active", c.active || "#9FC7FF");
+  sec.style.setProperty("--dsc-arrow", c.arrow || "#9FC7FF");
+}
+
+/* 导出时这个函数会被一起复制出去：静态页里点卡片就换面板内容，默认显示第一张。
+   节点都在事件发生时重新查一遍，重绘之后也不会指到旧卡片上 */
+function dscInit(root){
+  var grid = root.querySelector(".dsc__grid");
+  var panel = root.querySelector(".dsc__panel");
+  if (!grid || !panel) return;
+
+  function nodes(){
+    var g = root.querySelector(".dsc__grid") || grid;
+    return {
+      cards: [].slice.call(g.querySelectorAll(".dsc-card")),
+      details: [].slice.call(panel.querySelectorAll(".dsc__detail"))
+    };
+  }
+  function open(i){
+    var n = nodes();
+    if (!n.details[i]) return;
+    n.cards.forEach(function (b, k) {
+      b.classList.toggle("is-active", k === i);
+      b.setAttribute("aria-pressed", k === i ? "true" : "false");
+    });
+    n.details.forEach(function (d, k) { d.hidden = k !== i; });
+  }
+
+  grid.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest(".dsc-card") : null;
+    if (!btn) return;
+    open(Number(btn.dataset.i));
+  });
+
+  open(0);            /* 默认展示第一张 */
+}
+
+function render(){
+  const cards = SECTION.cards || [];
+  applyTheme(SECTION);
+  const sec = $("dscSection");
+  sec.dataset.align = (SECTION.align === "center" || SECTION.align === "right") ? SECTION.align : "left";
+  sec.dataset.btnpos = SECTION.btnTextPos === "bottom" ? "bottom" : "center";
+  $("dscTitle").textContent = SECTION.title || "";
+  $("dscSub").textContent = SECTION.subtitle || "";
+  $("dscHead").hidden = !((SECTION.title || "") + (SECTION.subtitle || "")).trim();
+
+  /* 换掉网格节点本身：旧的点击事件随之失效，不会越积越多 */
+  const oldGrid = $("dscGrid");
+  const grid = document.createElement("div");
+  grid.className = "dsc__grid";
+  grid.id = "dscGrid";
+  /* 不足 6 张就按张数排，让整行撑满 1160；超过 6 张仍是 6 列换行 */
+  grid.dataset.cols = String(Math.max(1, Math.min(6, cards.length)));
+  /* 整组都没图片时切换成小胶囊按钮（高度贴文字、宽度随文字） */
+  grid.dataset.mode = (cards.length && !cards.some((c) => String(c.image || "").trim())) ? "chips" : "tiles";
+  grid.innerHTML = cards.map(cardHTML).join("");
+  oldGrid.replaceWith(grid);
+
+  const panel = $("dscPanel");
+  panel.querySelectorAll(".dsc__detail").forEach((n) => n.remove());
+  panel.insertAdjacentHTML("beforeend", cards.map(detailHTML).join(""));
+  panel.hidden = cards.length === 0;
+
+  dscInit(sec);
+}
+
+render();
+
+/* ============================================================
+   3. 编辑器 / 导出（一般不用改）
+   ============================================================ */
+function toast(msg){
+  const t = $("dscToast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function field(label, key, value, placeholder){
+  return `<label class="sbg-field"><span>${label}</span>
+    <input data-f="${key}" value="${esc(value)}" placeholder="${esc(placeholder || "")}">
+  </label>`;
+}
+
+/* 色号处理：A12132 / #A12132 / #a12 都认，统一存成 #A12132 */
+function readHex(str){
+  const s = String(str || "").trim().replace(/^#/, "").replace(/\s/g, "");
+  if (/^[0-9a-fA-F]{3}$/.test(s)) return s.split("").map((c) => c + c).join("").toUpperCase();
+  if (/^[0-9a-fA-F]{6}$/.test(s)) return s.toUpperCase();
+  return "";
+}
+
+function colorField(label, keyAttr, value, allowEmpty, hint){
+  const hex = readHex(value);
+  return `<div class="sbg-field">
+    <span>${label}</span>
+    <div class="sbg-color">
+      <input type="color" class="sbg-swatch" value="${hex ? "#" + hex.toLowerCase() : "#ffffff"}">
+      <input type="text" class="sbg-hex" ${keyAttr} value="${hex}" maxlength="7" spellcheck="false"
+             placeholder="${allowEmpty ? "留空 = 透明" : "如 A12132"}">
+    </div>
+    ${hint ? `<div class="sbg-hint">${hint}</div>` : ""}
+  </div>`;
+}
+
+function cardItemHTML(c, i, n){
+  return `<div class="sbg-carditem" data-i="${i}">
+    <div class="sbg-carditem__head">
+      <b>卡片 ${i + 1}</b>
+      <div class="tools">
+        <button type="button" data-act="up" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button type="button" data-act="down" ${i === n - 1 ? "disabled" : ""}>↓</button>
+        <button type="button" data-act="del" class="danger">删除</button>
+      </div>
+    </div>
+
+    ${field("标签 tag", "tag", c.tag, "如 Heilongjiang；留空则隐藏")}
+
+    ${field("地名 name", "name", c.name, "如 Harbin City")}
+
+    ${field("图片 image", "image", c.image, "图片 URL")}
+
+    <div class="sbg-field">
+      <span class="sbg-field__head">介绍 text（点开后显示在下方）
+        <button type="button" class="sbg-clear" data-clear="text" title="清空这段内容">✕ 清空</button>
+      </span>
+      <textarea data-f="text" rows="4" placeholder="这个目的地的介绍">${esc(c.text)}</textarea>
+    </div>
+
+    ${field("链接文案 linkText", "linkText", c.linkText, "如 See packages")}
+
+    ${field("跳转链接 link", "link", c.link, "填 URL；留空则不显示按钮")}
+  </div>`;
+}
+
+function buildCards(){
+  const box = $("dscCards");
+  if (!box) return;
+  box.innerHTML = DRAFT.cards.map((c, i) => cardItemHTML(c, i, DRAFT.cards.length)).join("");
+}
+
+function buildForm(){
+  const f = $("dscForm");
+  const c = DRAFT.colors;
+  f.innerHTML = `
+    <label class="sbg-field"><span>大标题 title</span>
+      <input data-k="title" value="${esc(DRAFT.title)}" placeholder="区块标题；留空则不显示">
+    </label>
+    <label class="sbg-field"><span>副标题 subtitle</span>
+      <input data-k="subtitle" value="${esc(DRAFT.subtitle)}" placeholder="可留空">
+    </label>
+    <label class="sbg-field"><span>面板文字对齐</span>
+      <select data-k="align">
+        <option value="left"${DRAFT.align === "left" ? " selected" : ""}>左对齐</option>
+        <option value="center"${DRAFT.align === "center" ? " selected" : ""}>居中</option>
+        <option value="right"${DRAFT.align === "right" ? " selected" : ""}>右对齐</option>
+      </select>
+    </label>
+    <label class="sbg-field"><span>无图卡片的文字位置（没填图片时显示成按钮）</span>
+      <select data-k="btnTextPos">
+        <option value="center"${DRAFT.btnTextPos === "center" ? " selected" : ""}>居中</option>
+        <option value="bottom"${DRAFT.btnTextPos === "bottom" ? " selected" : ""}>贴底（左下）</option>
+      </select>
+    </label>
+    <div class="sbg-row sbg-row--3">
+      ${colorField("地名颜色", 'data-c="name"', c.name)}
+      ${colorField("面板标题色", 'data-c="title"', c.title)}
+      ${colorField("说明文字色", 'data-c="text"', c.text)}
+    </div>
+    <div class="sbg-row sbg-row--3">
+      ${colorField("链接色", 'data-c="link"', c.link)}
+      ${colorField("面板描边色", 'data-c="line"', c.line)}
+      ${colorField("面板底色", 'data-c="panel"', c.panel, true)}
+    </div>
+    <div class="sbg-row">
+      ${colorField("选中边框色", 'data-c="active"', c.active)}
+      ${colorField("箭头颜色", 'data-c="arrow"', c.arrow)}
+    </div>
+    <div class="sbg-row">
+      ${colorField("副 tab 底色", 'data-c="chipBg"', c.chipBg)}
+      ${colorField("主 tab 底色（选中）", 'data-c="chipOnBg"', c.chipOnBg)}
+    </div>
+    <div id="dscCards"></div>
+    <button class="sbg-add" type="button" id="dscAdd">＋ 添加一张卡片</button>
+  `;
+  buildCards();
+}
+
+function openEditor(){
+  DRAFT = clone(SECTION);
+  buildForm();
+  $("dscEditor").hidden = false;
+  $("dscForm").scrollTop = 0;
+}
+function closeEditor(){
+  if (DRAFT) {
+    SECTION = clone(DRAFT);
+    saveData(SECTION);
+    render();
+  }
+  $("dscEditor").hidden = true;
+}
+
+$("dscEditBtn").addEventListener("click", openEditor);
+$("dscCloseEd").addEventListener("click", closeEditor);
+$("dscEditor").addEventListener("click", (e) => {
+  if (e.target === $("dscEditor")) closeEditor();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("dscEditor").hidden) closeEditor();
+});
+
+/* 颜色控件：把色号写回数据 */
+function writeColor(el, hex){
+  if (!el) return;
+  if (el.dataset.k) {
+    DRAFT[el.dataset.k] = hex ? "#" + hex : "";
+  } else if (el.dataset.c) {
+    DRAFT.colors[el.dataset.c] = hex ? "#" + hex : "";
+    applyTheme(DRAFT);
+  } else if (el.dataset.f) {
+    const item = el.closest(".sbg-carditem");
+    if (item) DRAFT.cards[Number(item.dataset.i)][el.dataset.f] = hex ? "#" + hex : "";
+  }
+  queueSave();
+}
+
+$("dscForm").addEventListener("input", (e) => {
+  const t = e.target;
+
+  if (t.classList.contains("sbg-swatch")) {
+    const hex = readHex(t.value);
+    const txt = t.parentElement.querySelector(".sbg-hex");
+    if (txt) txt.value = hex;
+    writeColor(txt, hex);
+    return;
+  }
+
+  if (t.classList.contains("sbg-hex")) {
+    const hex = readHex(t.value);
+    if (hex) {
+      const sw = t.parentElement.querySelector(".sbg-swatch");
+      if (sw) sw.value = "#" + hex.toLowerCase();
+      writeColor(t, hex);
+    } else if (!t.value.trim()) {
+      writeColor(t, "");
+    }
+    return;
+  }
+
+  if (t.dataset.k) {
+    DRAFT[t.dataset.k] = t.value;
+    /* 对齐 / 按钮文字位置切换要立刻在预览里生效 */
+    if (t.dataset.k === "align") $("dscSection").dataset.align = t.value;
+    if (t.dataset.k === "btnTextPos") $("dscSection").dataset.btnpos = t.value;
+    queueSave();
+    return;
+  }
+
+  if (!t.dataset.f) return;
+  const item = t.closest(".sbg-carditem");
+  if (!item) return;
+  DRAFT.cards[Number(item.dataset.i)][t.dataset.f] = t.value;
+  queueSave();
+});
+
+$("dscForm").addEventListener("blur", (e) => {
+  const t = e.target;
+  if (!t.classList || !t.classList.contains("sbg-hex")) return;
+  const hex = readHex(t.value);
+  t.value = hex;
+  if (hex) {
+    const sw = t.parentElement.querySelector(".sbg-swatch");
+    if (sw) sw.value = "#" + hex.toLowerCase();
+  }
+}, true);
+
+$("dscForm").addEventListener("click", (e) => {
+  const addBtn = e.target.closest("#dscAdd");
+  if (addBtn) {
+    DRAFT.cards.push({ tag: "", name: "New destination", image: "", text: "", link: "", linkText: "More about" });
+    buildCards();
+    queueSave();
+    $("dscForm").scrollTop = $("dscForm").scrollHeight;
+    return;
+  }
+
+  const clearBtn = e.target.closest("button[data-clear]");
+  if (clearBtn) {
+    const item = clearBtn.closest(".sbg-carditem");
+    const ci = Number(item.dataset.i);
+    const key = clearBtn.dataset.clear;
+    DRAFT.cards[ci][key] = "";
+    const box = item.querySelector('[data-f="' + key + '"]');
+    if (box) box.value = "";
+    queueSave();
+    return;
+  }
+
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const item = btn.closest(".sbg-carditem");
+  const i = Number(item.dataset.i);
+
+  if (btn.dataset.act === "del") {
+    DRAFT.cards.splice(i, 1);
+  } else if (btn.dataset.act === "up" && i > 0) {
+    [DRAFT.cards[i - 1], DRAFT.cards[i]] = [DRAFT.cards[i], DRAFT.cards[i - 1]];
+  } else if (btn.dataset.act === "down" && i < DRAFT.cards.length - 1) {
+    [DRAFT.cards[i + 1], DRAFT.cards[i]] = [DRAFT.cards[i], DRAFT.cards[i + 1]];
+  }
+  buildCards();
+  queueSave();
+});
+
+$("dscApply").addEventListener("click", () => {
+  SECTION = clone(DRAFT);
+  saveData(SECTION);
+  render();
+  $("dscEditor").hidden = true;
+  toast("已保存");
+});
+
+$("dscReset").addEventListener("click", () => {
+  DRAFT = clone(DEFAULT_SECTION);
+  SECTION = clone(DEFAULT_SECTION);
+  clearLocal();
+  render();
+  buildForm();
+  toast("已恢复默认内容");
+});
+
+/* —— 导出静态 HTML —— */
+$("dscCopy").addEventListener("click", async () => {
+  SECTION = clone(DRAFT);
+  saveData(SECTION);
+  render();
+
+  const style = $("dsc-component-style").textContent;
+  const html = "<!-- Destination tiles -->\n<style>\n" + style.trim() + "\n</style>\n\n" +
+               $("dscSection").outerHTML + "\n\n" +
+               "<script>\n" + dscInit.toString() + "\n" +
+               "document.querySelectorAll('.dsc').forEach(dscInit);\n</" + "script>";
+
+  try {
+    await navigator.clipboard.writeText(html);
+    toast("静态 HTML 已复制");
+  } catch (err) {
+    const ta = document.createElement("textarea");
+    ta.value = html;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    toast("静态 HTML 已复制");
+  }
+});
+</script>
+</body>
+</html>
